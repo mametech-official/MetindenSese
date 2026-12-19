@@ -23,7 +23,13 @@ jobs:
         run: |
           mkdir -p app/libs
           gh release download --repo k2-fsa/sherpa-onnx --pattern '*.aar' --dir app/libs
-          ls -la app/libs
+          cd app/libs
+          ls -la
+          main=$(ls | grep -E '^sherpa-onnx-v?[0-9.]+\.aar$' | head -1 || true)
+          if [ -z "$main" ]; then main=$(ls -S | head -1); fi
+          echo "Kullanilan AAR: $main"
+          find . -type f ! -name "$main" -delete
+          ls -la
 
       - name: Turkce Piper modelini indir
         run: |
