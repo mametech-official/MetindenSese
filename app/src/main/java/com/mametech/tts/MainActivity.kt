@@ -77,6 +77,7 @@ class MainActivity : Activity() {
                     marker.writeText("ok")
                 }
                 val dir = target.absolutePath
+                modelPath = dir
                 val config = OfflineTtsConfig(
                     model = OfflineTtsModelConfig(
                         vits = OfflineTtsVitsModelConfig(
@@ -116,7 +117,8 @@ class MainActivity : Activity() {
             try {
                 val audio = engine.generate(text = text, sid = 0, speed = sp)
                 if (audio.samples.isEmpty()) {
-                    runOnUiThread { tvStatus.text = "Ses üretilemedi (boş çıktı)" }
+                    val d = diag()
+                    runOnUiThread { tvStatus.text = "Ses üretilemedi (boş çıktı)\n$d" }
                     return@Thread
                 }
                 lastAudio = audio
@@ -132,6 +134,19 @@ class MainActivity : Activity() {
                 runOnUiThread { btnSpeak.isEnabled = true }
             }
         }.start()
+    }
+
+    private var modelPath = ""
+
+    // Boş çıktıda hangi dosyalar var/yok gösterir
+    private fun diag(): String {
+        val e = File(modelPath, "espeak-ng-data")
+        val names = listOf("phontab", "phondata", "phonindex", "intonations", "tr_dict", "lang", "voices")
+        val flags = names.joinToString(" ") { n -> n + "=" + (if (File(e, n).exists()) "var" else "YOK") }
+        val count = e.walkTopDown().count { it.isFile }
+        val onnxMb = File(modelPath, modelFile).length() / 1024 / 1024
+        val rate = tts?.sampleRate() ?: -1
+        return "onnx=${onnxMb}MB, espeak dosya=$count, rate=$rate\n$flags"
     }
 
     private fun copyAssetDir(path: String, out: File) {
