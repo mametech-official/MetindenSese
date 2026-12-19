@@ -15,6 +15,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : Activity() {
 
@@ -63,19 +64,32 @@ class MainActivity : Activity() {
         // Modeli arka planda yukle
         Thread {
             try {
+                // espeak-ng-data gercek dosya yolu ister: ilk acilista
+                // modeli assets'ten telefonun icine kopyala
+                val base = File(filesDir, "tts")
+                val target = File(base, modelDir)
+                val marker = File(base, "$modelDir.done")
+                if (!marker.exists()) {
+                    runOnUiThread { tvStatus.text = "İlk açılış: model hazırlanıyor..." }
+                    target.deleteRecursively()
+                    copyAssetDir(modelDir, target)
+                    marker.parentFile?.mkdirs()
+                    marker.writeText("ok")
+                }
+                val dir = target.absolutePath
                 val config = OfflineTtsConfig(
                     model = OfflineTtsModelConfig(
                         vits = OfflineTtsVitsModelConfig(
-                            model = "$modelDir/$modelFile",
-                            tokens = "$modelDir/tokens.txt",
-                            dataDir = "$modelDir/espeak-ng-data"
+                            model = "$dir/$modelFile",
+                            tokens = "$dir/tokens.txt",
+                            dataDir = "$dir/espeak-ng-data"
                         ),
                         numThreads = 2,
                         debug = false,
                         provider = "cpu"
                     )
                 )
-                tts = OfflineTts(assetManager = assets, config = config)
+                tts = OfflineTts(config = config)
                 runOnUiThread {
                     tvStatus.text = "Hazır"
                     btnSpeak.isEnabled = true
@@ -101,6 +115,10 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val audio = engine.generate(text = text, sid = 0, speed = sp)
+                if (audio.samples.isEmpty()) {
+                    runOnUiThread { tvStatus.text = "Ses üretilemedi (boş çıktı)" }
+                    return@Thread
+                }
                 lastAudio = audio
                 runOnUiThread {
                     tvStatus.text = "Çalıyor"
@@ -114,6 +132,19 @@ class MainActivity : Activity() {
                 runOnUiThread { btnSpeak.isEnabled = true }
             }
         }.start()
+    }
+
+    private fun copyAssetDir(path: String, out: File) {
+        val list = assets.list(path) ?: emptyArray()
+        if (list.isEmpty()) {
+            out.parentFile?.mkdirs()
+            assets.open(path).use { input ->
+                FileOutputStream(out).use { output -> input.copyTo(output) }
+            }
+        } else {
+            out.mkdirs()
+            for (name in list) copyAssetDir("$path/$name", File(out, name))
+        }
     }
 
     private fun play(audio: GeneratedAudio) {
