@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Metinden Sese</string>
+    <string name="hint">Okunacak metni yaz...</string>
+    <string name="speak">Oku</string>
+    <string name="save">WAV olarak kaydet</string>
+    <string name="speed">Hız</string>
+    <string name="about">MAME TECH (Innovation Hub)\nMuhammed Mame\nmametech.arge@gmail.com</string>
+</resources>

@@ -1,0 +1,47 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODEL: vits-piper-tr_TR-fettah-medium
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: sherpa-onnx AAR indir
+        run: |
+          mkdir -p app/libs
+          gh release download --repo k2-fsa/sherpa-onnx --pattern '*.aar' --dir app/libs
+          ls -la app/libs
+
+      - name: Turkce Piper modelini indir
+        run: |
+          mkdir -p app/src/main/assets
+          gh release download tts-models --repo k2-fsa/sherpa-onnx --pattern "${MODEL}.tar.bz2" --dir /tmp
+          tar xf "/tmp/${MODEL}.tar.bz2" -C app/src/main/assets
+          ls -la "app/src/main/assets/${MODEL}"
+          test -f "app/src/main/assets/${MODEL}/tokens.txt"
+          test -d "app/src/main/assets/${MODEL}/espeak-ng-data"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Derle
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MetindenSese-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
